@@ -1,34 +1,34 @@
 {
   "last_announced_topic": "Screenshot of a Game",
-  "marker_id": "1564985448541986831",
-  "topic": "TOP 3 JAKES",
-  "named_pres_id": "1d-2c6RA1nV78DIBuZifsJPND1bnbBCUghci4962DzU0",
-  "anon_pres_id": "103kDyLrT_kZViokseFkM3Cgz2tak9xTze9UfsyKFLXo",
+  "marker_id": "1573477935099154493",
+  "topic": "SCREENSHOT OF A GAME",
+  "named_pres_id": "1KgRNjmS44mg274y9Ygih3mpeRsYoxXmkSWaRiKPlsX8",
+  "anon_pres_id": "1dOTtwGuunQD46uANue2OIiVH8bKEXbULuWMkC5GlHnI",
   "processed_ids": [
-    "1564996733027487846",
-    "1565025191472533556",
-    "1565670030350229605",
-    "1565012213629190190",
-    "1565379882643628193",
-    "1565683491314868357",
-    "1565599701800329316",
-    "1565480640730763474",
-    "1565184550475276318"
+    "1575836791255076914",
+    "1574801993707557036",
+    "1575813896671993907",
+    "1574108406728495207",
+    "1575039465146023978",
+    "1574540061704331324",
+    "1575163956094304366",
+    "1575684820552519723",
+    "1575094676522926220"
   ],
   "submitters": [
     "amazingAkita",
     "hush",
+    "Jakedoodle",
+    "Jumble",
     "kittymcSUBMITTED",
     "Mr_Phenominal20",
     "Mrs_Phenominal20",
-    "Super_Nerd",
-    "Vargna",
-    "WaterNymphHalia (Zoro)",
-    "Ybarra \ud83c\udf49"
+    "Toastedsoup",
+    "Vargna"
   ],
   "last_run": {
-    "mode": "preview",
-    "at": 1793397225
+    "mode": "strim",
+    "at": 1795780608
   },
   "deadline_ts": 1795779000
 }

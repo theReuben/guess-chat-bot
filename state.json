@@ -1,34 +1,40 @@
 {
   "last_announced_topic": "2026 wrapped",
-  "marker_id": "1573477935099154493",
-  "topic": "SCREENSHOT OF A GAME",
-  "named_pres_id": "1KgRNjmS44mg274y9Ygih3mpeRsYoxXmkSWaRiKPlsX8",
-  "anon_pres_id": "1dOTtwGuunQD46uANue2OIiVH8bKEXbULuWMkC5GlHnI",
+  "marker_id": "1578445745067925506",
+  "topic": "2026 WRAPPED",
+  "named_pres_id": "1jT2O-eJ0IQ_EE5ZrGtEdFfqyIvwN-GZf34H_MtA8fFg",
+  "anon_pres_id": "1nOajE1o1U5LAQNgiSb6ohoOi84uVk-w7kinynog0BME",
   "processed_ids": [
-    "1575836791255076914",
-    "1574801993707557036",
-    "1575813896671993907",
-    "1574108406728495207",
-    "1575039465146023978",
-    "1574540061704331324",
-    "1575163956094304366",
-    "1575684820552519723",
-    "1575094676522926220"
+    "1580916628760039646",
+    "1580299704674291843",
+    "1578584784928509972",
+    "1578449390421413920",
+    "1580191471183593684",
+    "1580572877592330260",
+    "1580013052194062469",
+    "1580666320939389062",
+    "1580015657037070471",
+    "1579958222079660153",
+    "1578733461986873384",
+    "1578547946729771088"
   ],
   "submitters": [
     "amazingAkita",
+    "Heta",
     "hush",
-    "Jakedoodle",
     "Jumble",
-    "kittymcSUBMITTED",
     "Mr_Phenominal20",
     "Mrs_Phenominal20",
-    "Toastedsoup",
-    "Vargna"
+    "Perseus",
+    "Queen Bee",
+    "Super_Nerd",
+    "Vargna",
+    "WaterNymphHalia (Zoro)",
+    "\u1701\u170a\u1707 (Ybarra) \ud83c\udf49"
   ],
   "last_run": {
-    "mode": "strim",
-    "at": 1795780608
+    "mode": "preview",
+    "at": 1797629670
   },
   "deadline_ts": 1796988600
 }

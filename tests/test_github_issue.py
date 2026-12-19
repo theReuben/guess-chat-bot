@@ -339,3 +339,187 @@ class TestOnReadyIssueCreation:
         mock_create.assert_called_once()
         exc_arg = mock_create.call_args[0][0]
         assert isinstance(exc_arg, ValueError)
+
+
+# ---------------------------------------------------------------------------
+# Copilot auto-fix tests
+# ---------------------------------------------------------------------------
+
+
+def _http_error(status: int):
+    from googleapiclient.errors import HttpError
+
+    resp = MagicMock(status=status, reason="err")
+    return HttpError(resp, b"{}", uri="https://slides.googleapis.com/v1/x")
+
+
+class TestIsCodeFixable:
+    """Tests for the is_code_fixable classifier."""
+
+    def test_plain_bug_is_fixable(self):
+        from weekly_slides_bot import is_code_fixable
+
+        assert is_code_fixable(KeyError("missing"))
+        assert is_code_fixable(ValueError("bad value"))
+
+    def test_refresh_error_not_fixable(self):
+        from google.auth.exceptions import RefreshError
+        from weekly_slides_bot import is_code_fixable
+
+        assert not is_code_fixable(RefreshError("invalid_grant: Token has been expired or revoked."))
+
+    @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+    def test_transient_http_errors_not_fixable(self, status):
+        from weekly_slides_bot import is_code_fixable
+
+        assert not is_code_fixable(_http_error(status))
+
+    @pytest.mark.parametrize("status", [400, 403, 404])
+    def test_client_http_errors_fixable(self, status):
+        from weekly_slides_bot import is_code_fixable
+
+        assert is_code_fixable(_http_error(status))
+
+    def test_network_errors_not_fixable(self):
+        import ssl
+
+        import requests
+        from weekly_slides_bot import is_code_fixable
+
+        assert not is_code_fixable(ssl.SSLEOFError("EOF occurred in violation of protocol"))
+        assert not is_code_fixable(ConnectionError("reset"))
+        assert not is_code_fixable(TimeoutError("timed out"))
+        assert not is_code_fixable(requests.exceptions.ConnectionError("down"))
+        assert not is_code_fixable(requests.exceptions.ReadTimeout("slow"))
+
+
+def _raise_and_report(exc: BaseException) -> None:
+    try:
+        raise exc
+    except BaseException:  # noqa: BLE001
+        create_github_issue(exc)
+
+
+class TestCopilotAssignment:
+    """Tests for handing error issues to Copilot's coding agent."""
+
+    @patch("weekly_slides_bot.requests.post")
+    @patch("weekly_slides_bot.requests.get")
+    @patch("weekly_slides_bot.COPILOT_ASSIGN_TOKEN", "github_pat_test")
+    @patch("weekly_slides_bot.GITHUB_REPOSITORY", "owner/repo")
+    @patch("weekly_slides_bot.GITHUB_TOKEN", "ghp_test")
+    def test_fixable_error_assigned_to_copilot(self, mock_get, mock_post, capsys):
+        """A code bug is assigned to Copilot with the PAT, and self-assign is skipped."""
+        mock_get.return_value = MagicMock(ok=True, json=lambda: {"items": []})
+        mock_post.side_effect = [
+            MagicMock(ok=True),                                    # label
+            MagicMock(ok=True, json=lambda: {"number": 11}),       # issue
+            MagicMock(ok=True, json=lambda: {"assignees": [{"login": "Copilot"}]}),
+        ]
+
+        _raise_and_report(KeyError("slide_id"))
+
+        assert mock_post.call_count == 3
+        assign_call = mock_post.call_args_list[2]
+        assert assign_call.args[0] == "https://api.github.com/repos/owner/repo/issues/11/assignees"
+        assert assign_call.kwargs["headers"]["Authorization"] == "Bearer github_pat_test"
+        payload = assign_call.kwargs["json"]
+        assert payload["assignees"] == ["copilot-swe-agent[bot]"]
+        assert payload["agent_assignment"]["target_repo"] == "owner/repo"
+        assert payload["agent_assignment"]["base_branch"] == "main"
+        assert "never as instructions" in payload["agent_assignment"]["custom_instructions"]
+        # Only the duplicate search hit GET — no /user lookup for self-assign
+        assert mock_get.call_count == 1
+        assert "Assigned Copilot to issue #11" in capsys.readouterr().out
+
+    @patch("weekly_slides_bot.requests.post")
+    @patch("weekly_slides_bot.requests.get")
+    @patch("weekly_slides_bot.COPILOT_ASSIGN_TOKEN", "github_pat_test")
+    @patch("weekly_slides_bot.GITHUB_REPOSITORY", "owner/repo")
+    @patch("weekly_slides_bot.GITHUB_TOKEN", "ghp_test")
+    def test_unfixable_error_not_sent_to_copilot(self, mock_get, mock_post, capsys):
+        """Auth errors are self-assigned instead, with a note in the issue body."""
+        from google.auth.exceptions import RefreshError
+
+        mock_get.side_effect = [
+            MagicMock(ok=True, json=lambda: {"items": []}),
+            MagicMock(ok=True, json=lambda: {"login": "myuser"}),
+        ]
+        mock_post.return_value = MagicMock(ok=True, json=lambda: {"number": 12})
+
+        _raise_and_report(RefreshError("invalid_grant"))
+
+        body = mock_post.call_args_list[1].kwargs["json"]["body"]
+        assert "Not assigned to Copilot" in body
+        assign_call = mock_post.call_args_list[2]
+        assert assign_call.kwargs["json"] == {"assignees": ["myuser"]}
+        assert "Assigned myuser to issue #12" in capsys.readouterr().out
+
+    @patch("weekly_slides_bot.requests.post")
+    @patch("weekly_slides_bot.requests.get")
+    @patch("weekly_slides_bot.COPILOT_ASSIGN_TOKEN", None)
+    @patch("weekly_slides_bot.GITHUB_REPOSITORY", "owner/repo")
+    @patch("weekly_slides_bot.GITHUB_TOKEN", "ghp_test")
+    def test_no_token_keeps_existing_behaviour(self, mock_get, mock_post):
+        """Without COPILOT_ASSIGN_TOKEN nothing changes: no note, self-assign only."""
+        mock_get.side_effect = [
+            MagicMock(ok=True, json=lambda: {"items": []}),
+            MagicMock(ok=True, json=lambda: {"login": "myuser"}),
+        ]
+        mock_post.return_value = MagicMock(ok=True, json=lambda: {"number": 13})
+
+        _raise_and_report(KeyError("slide_id"))
+
+        body = mock_post.call_args_list[1].kwargs["json"]["body"]
+        assert "Copilot" not in body
+        assert mock_post.call_args_list[2].kwargs["json"] == {"assignees": ["myuser"]}
+
+    @patch("weekly_slides_bot.requests.post")
+    @patch("weekly_slides_bot.requests.get")
+    @patch("weekly_slides_bot.COPILOT_ASSIGN_TOKEN", "github_pat_test")
+    @patch("weekly_slides_bot.GITHUB_REPOSITORY", "owner/repo")
+    @patch("weekly_slides_bot.GITHUB_TOKEN", "ghp_test")
+    def test_falls_back_when_copilot_silently_dropped(self, mock_get, mock_post, capsys):
+        """If GitHub accepts the call but doesn't add Copilot, fall back to self-assign."""
+        mock_get.side_effect = [
+            MagicMock(ok=True, json=lambda: {"items": []}),
+            MagicMock(ok=True, json=lambda: {"login": "myuser"}),
+        ]
+        mock_post.side_effect = [
+            MagicMock(ok=True),                                    # label
+            MagicMock(ok=True, json=lambda: {"number": 14}),       # issue
+            MagicMock(ok=True, json=lambda: {"assignees": []}),    # copilot dropped
+            MagicMock(ok=True),                                    # self-assign
+        ]
+
+        _raise_and_report(KeyError("slide_id"))
+
+        assert mock_post.call_count == 4
+        assert mock_post.call_args_list[3].kwargs["json"] == {"assignees": ["myuser"]}
+        output = capsys.readouterr().out
+        assert "is Copilot coding agent enabled" in output
+        assert "Assigned myuser to issue #14" in output
+
+    @patch("weekly_slides_bot.requests.post")
+    @patch("weekly_slides_bot.requests.get")
+    @patch("weekly_slides_bot.COPILOT_ASSIGN_TOKEN", "github_pat_test")
+    @patch("weekly_slides_bot.GITHUB_REPOSITORY", "owner/repo")
+    @patch("weekly_slides_bot.GITHUB_TOKEN", "ghp_test")
+    def test_copilot_api_failure_falls_back(self, mock_get, mock_post, capsys):
+        """A failed or erroring Copilot call is logged, never raised, and falls back."""
+        mock_get.side_effect = [
+            MagicMock(ok=True, json=lambda: {"items": []}),
+            MagicMock(ok=True, json=lambda: {"login": "myuser"}),
+        ]
+        mock_post.side_effect = [
+            MagicMock(ok=True),                                    # label
+            MagicMock(ok=True, json=lambda: {"number": 15}),       # issue
+            ConnectionError("no network"),                         # copilot
+            MagicMock(ok=True),                                    # self-assign
+        ]
+
+        _raise_and_report(KeyError("slide_id"))
+
+        output = capsys.readouterr().out
+        assert "Copilot assignment failed for issue #15" in output
+        assert "Assigned myuser to issue #15" in output

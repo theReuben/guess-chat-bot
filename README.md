@@ -41,6 +41,7 @@ When a mod updates the submissions channel description to `Current Guess Chat: <
 - **Discord slash commands** *(optional)* — a small Vercel-hosted interactions endpoint gives mods `/guesschat preview`, `announce`, `time`, `marker`, `run` and `status` without leaving Discord. See [Slash Commands (Vercel)](#slash-commands-vercel).
 - **Fun facts generation** *(optional)* — uses Google Gemini to generate 3–5 fun bullet points about submission commonalities, outliers, and patterns. Inserted into the `{{FUNFACTS}}` placeholder on the title slide. Enabled by setting the `GEMINI_API_KEY` environment variable; disabled (placeholder cleared) when the key is absent.
 - **Automatic GitHub issue creation** *(optional)* — when an unhandled exception occurs during a bot run, a GitHub issue is automatically created with the traceback, bot mode, and timestamp. Duplicate issues are detected and skipped. Enabled by setting `GITHUB_TOKEN` and `GITHUB_REPOSITORY` environment variables (both are automatically available in GitHub Actions).
+- **Copilot auto-fix** *(optional)* — when `COPILOT_ASSIGN_TOKEN` is set, new error issues that look like code bugs are assigned to Copilot's coding agent, which opens a fix pull request for review. Credential, rate-limit (429), Google 5xx, Discord 5xx and network errors are left for a person, with a note in the issue saying why. Copilot is told to treat the traceback as data, not instructions, since it can contain text from Discord users. See [Copilot Auto-Fix](#copilot-auto-fix).
 
 ---
 
@@ -146,6 +147,7 @@ Add the following secrets to your repository (**Settings → Secrets and variabl
 | `TEMPLATE_DECK_ID` | Google Slides template presentation ID |
 | `GOOGLE_OAUTH_TOKEN` | OAuth2 token JSON with `client_id`, `client_secret`, `refresh_token`, and `token_uri` |
 | `GEMINI_API_KEY` | *(optional)* Google Gemini API key — enables automatic fun facts generation on the title slide |
+| `COPILOT_ASSIGN_TOKEN` | *(optional)* Personal access token used to assign error issues to Copilot's coding agent — see [Copilot Auto-Fix](#copilot-auto-fix) |
 
 The following environment variables are set automatically by the workflow or have sensible defaults. Override them in `.env` when running locally:
 
@@ -156,6 +158,16 @@ The following environment variables are set automatically by the workflow or hav
 | `MOD_ROLE_NAME` | `Mod` | Discord role name used to identify moderators |
 | `GITHUB_TOKEN` | *(set by Actions)* | GitHub token — enables automatic issue creation on unhandled errors |
 | `GITHUB_REPOSITORY` | *(set by Actions)* | Repository in `owner/repo` format — used with `GITHUB_TOKEN` for issue creation |
+
+### Copilot Auto-Fix
+
+Error issues can be handed straight to Copilot's coding agent, so a failed run turns into a fix pull request waiting for review. The Actions `GITHUB_TOKEN` can't assign Copilot, so this needs a user token:
+
+1. Make sure Copilot coding agent is enabled for your account and this repository.
+2. Create a fine-grained personal access token for this repository with **Metadata: read** and **Actions, Contents, Issues, Pull requests: read and write**.
+3. Add it as the `COPILOT_ASSIGN_TOKEN` Actions secret.
+
+If the token is missing, the error isn't code-fixable, or GitHub doesn't add Copilot (e.g. the agent isn't enabled), the bot falls back to self-assigning the issue as before and logs why.
 
 ---
 
